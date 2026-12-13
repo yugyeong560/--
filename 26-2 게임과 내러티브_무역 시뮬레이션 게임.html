@@ -1,0 +1,486 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>무역 시뮬레이션 게임</title>
+<meta name="claude:search" content="해외수출 담당자가 되어 10단계 선택을 하는 무역 시뮬레이션 게임. 제품, 수출국, 결제, 운송, 포장을 고르면 장면 그림과 효과음이 바뀌고, 자금 부족이나 신뢰도 하락, 대금 미회수로 실패할 수 있다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 레이아웃: 장면(항만 창) → 점수판 → 선택 서류. 단일 컬럼 */
+:root{--bg:#e9eff2;--surface:#fff;--ink:#10222f;--muted:#566772;--line:#c4d0d7;--accent:#0d6b7c;--accent-ink:#fff;--accent-soft:#dcedf0;--gain:#1c7a4a;--loss:#b93a26;
+--font-display:"Do Hyeon","Noto Sans KR",sans-serif;--font-body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1820;--surface:#12242e;--ink:#e5eef2;--muted:#93a8b3;--line:#2a4150;--accent:#4fc1d2;--accent-ink:#06222a;--accent-soft:#163743;--gain:#5ad08f;--loss:#ff8b75;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1820;--surface:#12242e;--ink:#e5eef2;--muted:#93a8b3;--line:#2a4150;--accent:#4fc1d2;--accent-ink:#06222a;--accent-soft:#163743;--gain:#5ad08f;--loss:#ff8b75;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-family:var(--font-display);font-weight:400;font-size:28px;margin:0;line-height:1.2}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.news{margin:0;font-size:14px;border-left:0;background:var(--accent-soft);border-radius:6px;padding:8px 12px}
+.scene{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--line);aspect-ratio:2/1;background:#bfe3ef}
+.scene svg{display:block;width:100%;height:100%}
+.cap{position:absolute;left:8px;bottom:8px;background:rgba(8,24,34,.78);color:#fff;font-size:13px;padding:2px 10px;border-radius:4px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.label{font-size:12px;color:var(--muted)}
+.value{font-family:var(--font-display);font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.value small{font-size:13px;color:var(--muted);font-family:var(--font-body);margin-left:2px}
+.neg{color:var(--loss)}
+.dots{display:flex;gap:4px}.dots b{flex:1;height:6px;border-radius:3px;background:var(--line)}.dots b.done{background:var(--accent)}.dots b.now{background:var(--ink)}
+.step{font-size:13px;color:var(--muted)}
+.card{background:var(--surface);border:1px dashed var(--line);border-radius:6px;padding:18px 14px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-family:var(--font-display);font-weight:400;font-size:24px;margin:0;line-height:1.3;text-wrap:balance}
+.card p{margin:0}.ctx{color:var(--muted);font-size:15px}
+.choice{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;background:var(--surface);color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:6px;padding:10px 14px;cursor:pointer}
+.choice:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.choice b{font-weight:700}.choice span{font-size:14px;color:var(--muted)}
+.choice .meta{color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
+.choice .warn{color:var(--loss);font-weight:700}
+.choice:disabled{cursor:default}.choice.picked{border:2px solid var(--accent);background:var(--accent-soft);padding:9px 13px}.choice:disabled:not(.picked){opacity:.5}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{font-size:14px;border:1px solid var(--line);border-radius:4px;padding:3px 10px;font-variant-numeric:tabular-nums}
+.up{color:var(--gain);font-weight:700}.down{color:var(--loss);font-weight:700}
+.btn{font:inherit;font-weight:700;background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);border-radius:6px;padding:9px 18px;cursor:pointer;align-self:flex-start}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{font-size:13px;padding:5px 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.stamp{align-self:flex-start;font-family:var(--font-display);font-size:28px;color:var(--accent);border:3px double currentColor;border-radius:6px;padding:2px 16px;transform:rotate(-3deg)}
+.stamp.bad{color:var(--loss)}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:5px 8px 5px 0;border-bottom:1px solid var(--line)}td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+/* 장면 애니메이션 */
+.wave{animation:wave 4s linear infinite}.wave.slow{animation-duration:7s}
+@keyframes wave{to{transform:translateX(-80px)}}
+.bob{animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(5px)}}
+.fly{animation:fly 3.5s ease-in infinite}@keyframes fly{0%{transform:translate(-160px,40px)}100%{transform:translate(440px,-110px)}}
+.drift{animation:drift 14s linear infinite alternate}@keyframes drift{to{transform:translateX(50px)}}
+.blink{animation:blink 1s steps(2,start) infinite}@keyframes blink{to{visibility:hidden}}
+.rise{animation:rise 2.4s ease-out infinite}@keyframes rise{0%{transform:translateY(20px);opacity:0}30%{opacity:1}100%{transform:translateY(-50px);opacity:0}}
+.pulse{animation:pulse 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pulse{50%{transform:scale(1.12)}}
+.slide{animation:slide 4s linear infinite}@keyframes slide{from{transform:translateX(-60px)}to{transform:translateX(420px)}}
+@media (prefers-reduced-motion:reduce){.wave,.bob,.fly,.drift,.blink,.rise,.pulse,.slide{animation:none}}
+</style>
+<main class="wrap">
+  <div class="top"><div><div class="label">첫 수출 · 담당자 시점</div><h1>무역 시뮬레이션 게임<br>최적 경로 찾기</h1></div><button class="btn ghost small" id="mute" type="button">소리 켜짐</button></div>
+  <p class="news" id="news"></p>
+  <div class="scene"><div id="art" style="height:100%"></div><div class="cap" id="cap"></div></div>
+  <section class="board" aria-label="현재 점수">
+    <div><div class="label">남은 자금</div><div class="value" id="cash"></div></div>
+    <div><div class="label">예상 순이익</div><div class="value" id="net"></div><div class="label" id="formula"></div></div>
+    <div><div class="label">바이어 신뢰도</div><div class="value" id="trust"></div></div>
+  </section>
+  <div><div class="dots" id="dots" aria-hidden="true"></div><div class="step" id="steplabel"></div></div>
+  <section id="stage" aria-live="polite"></section>
+</main>
+<script>
+/* ===== 규칙과 점수표 (단위: 만원, 신뢰도는 점. 모두 가상의 값) ===== */
+var START_CASH = 150, START_TRUST = 50, COGS = 250, TRUST_FAIL = 30, DAMAGE_LOSS = 150;
+var BIG_NET = 200, BIG_TRUST = 70;
+
+var NEWS = {
+  calm:   { title: '시장 평온', text: '이번 분기는 큰 변수 없이 조용합니다.' },
+  tariff: { title: '미국 관세 인상', text: '미국행 수출은 수익이 170만원 줄어듭니다.' },
+  jpboom: { title: '일본 K-브랜드 붐', text: '일본행 수출은 수익이 150만원 늘어납니다.' },
+  kfood:  { title: '미국 김치 열풍', text: '미국에 김치를 수출하면 수익이 130만원 늘어납니다.' },
+  freight:{ title: '해상 운임 급등', text: '해상 운송 비용이 40만원 더 듭니다.' },
+  heat:   { title: '이상 고온 예보', text: '파손·변질 위험이 커집니다. 기본 포장은 특히 위험합니다.' },
+  platform:{ title: '온라인 바이어 인증제 도입', text: '온라인 플랫폼 바이어가 검증되어 떼먹힐 위험이 줄고, 주문이 40만원 늘어납니다.' },
+  crunch: { title: '해외 거래처 부도 급증', text: '외상 대금을 못 받을 위험이 크게 높아졌습니다.' },
+  strike: { title: '부산항 파업 예고', text: '부산항에서 출발하면 파업을 겪을 가능성이 큽니다.' }
+};
+
+var TITLES = {
+  product: ['제품', '어떤 제품을 수출할까?'],
+  country: ['수출국', '어느 나라로 수출할까?'],
+  buyer:   ['바이어 발굴', '바이어는 어떻게 찾을까?'],
+  price:   ['가격 협상', '바이어가 가격 인하를 요청했습니다'],
+  payment: ['결제 방식', '대금은 어떻게 받을까?'],
+  transport:['운송 수단', '무엇으로 보낼까?'],
+  port:    ['출발항', '어느 항구에서 출발할까?'],
+  packing: ['포장·보험', '어떻게 포장할까?'],
+  event:   ['돌발 상황', '돌발 상황 발생!'],
+  final:   ['마무리', '물건이 도착했습니다']
+};
+
+function newGame(rng, news) {
+  var keys = Object.keys(NEWS);
+  return { news: news || keys[Math.floor(rng() * keys.length)], step: 'product',
+    rev: 0, cost: 0, trust: START_TRUST, pick: {}, risky: false, checked: false,
+    damaged: false, event: null, over: null, log: [] };
+}
+function cashOf(s) { return START_CASH - s.cost + (s.pick.payment === 'tt' ? s.rev : 0); }
+
+function damageChance(s, pack) {
+  var sea = s.pick.transport === 'sea', us = s.pick.country === 'us', p;
+  if (s.pick.product === 'kimchi') p = { basic: sea ? .50 : .20, strong: sea ? .30 : .15, vent: sea ? .12 : .08 }[pack];
+  else p = { basic: sea ? .30 : .08, strong: sea ? .05 : .02 }[pack];
+  if (us) p += pack === 'vent' ? .02 : (pack === 'basic' ? .05 : (s.pick.product === 'kimchi' ? .05 : 0));
+  if (s.news === 'heat') p += pack === 'basic' ? .15 : .04;
+  return p;
+}
+function insurancePremium(s) { return (s.pick.buyer === 'expo' || s.news === 'platform' ? 15 : 40) + (s.news === 'crunch' ? 25 : 0); }
+var COVER = { basic: .3, vent: .6, strong: .9 };
+
+/* 각 선택지: cost(지금 나가는 돈), rev(받을 돈), trust */
+function options(s) {
+  var p = s.pick, o = function (id, name, desc, rev, cost, trust, extra) {
+    var r = { id: id, name: name, desc: desc, rev: rev, cost: cost, trust: trust };
+    for (var k in extra) r[k] = extra[k];
+    return r;
+  };
+  switch (s.step) {
+    case 'product': return [
+      o('cream', '토리든 수분크림', '고마진. 크림 제형이라 누수·파손에 주의가 필요함', 250, 30, 0, { scene: 'cream', sfx: 'pop' }),
+      o('kimchi', '비비고 김치', '저마진. 발효 가스와 냉장 때문에 포장이 까다로움. 일본에서 인기', 180, 15, 0, { scene: 'kimchi', sfx: 'bubble' })];
+    case 'country': {
+      var jp = 100 + (p.product === 'kimchi' ? 80 : 0) + (s.news === 'jpboom' ? 150 : 0);
+      var us = 250 - (s.news === 'tariff' ? 170 : 0) + (s.news === 'kfood' && p.product === 'kimchi' ? 130 : 0);
+      return [
+        o('jp', '일본', '가깝고 안정적이지만 시장이 작음' + (p.product === 'kimchi' ? '. 김치 수요가 큼' : ''), jp, 5, 5, { scene: 'japan', sfx: 'koto' }),
+        o('us', '미국', '시장이 크지만 규제·경쟁·물류 부담이 큼', us, 30, -5, { scene: 'usa', sfx: 'city' })];
+    }
+    case 'buyer': return [
+      o('expo', '해외 전시회 참가', '비용은 크지만 직접 만나 상대를 확인할 수 있음. 떼먹힐 위험 낮음', 30, 30, 10, { scene: 'expo', sfx: 'crowd' }),
+      o('online', '온라인 B2B 플랫폼', s.news === 'platform' ? '저렴하고, 인증제 덕분에 상대를 확인할 수 있음' : '저렴하지만 상대를 잘 모름. 떼먹힐 위험이 큼', s.news === 'platform' ? 60 : 20, 5, s.news === 'platform' ? 10 : 0, { scene: 'online', sfx: 'ping' })];
+    case 'price': return [
+      o('accept', '인하 수용', '관계 유지, 수익 감소', -40, 0, 10, { scene: 'meeting', sfx: 'stamp' }),
+      o('reject', '인하 거절', '수익 유지, 거래 위험', 0, 0, -15, { scene: 'reject', sfx: 'buzz' }),
+      o('moq', '최소주문량 조정', '절충안', -10, 5, 5, { scene: 'meeting', sfx: 'paper' })];
+    case 'payment': {
+      var prem = insurancePremium(s);
+      return [
+        o('tt', '선금 (T/T)', '대금을 지금 받아 자금에 바로 들어옴. 바이어는 부담스러워함', 30, 0, -10, { scene: 'bank', sfx: 'coins' }),
+        o('lc', '신용장 (L/C)', '은행이 지급을 보증함. 수수료가 있고 대금은 마지막에 받음', 30, 10, 5, { scene: 'bank', sfx: 'stamp' }),
+        o('oa', '외상 (O/A)', '주문이 늘고 바이어가 좋아함. 대금을 통째로 못 받을 수 있음', 80, 0, 10, { scene: 'handshake', sfx: 'paper' }),
+        o('oains', '외상 + 수출보험', '못 받아도 70%를 보상받음. 상대를 모를수록 보험료가 비쌈', 80, prem, 10, { scene: 'handshake', sfx: 'stamp' })];
+    }
+    case 'transport': {
+      var sea = 20 + (s.news === 'freight' ? 40 : 0);
+      return [
+        o('air', '항공', '빠르고 흔들림이 적음. 인천공항에서 출발', 0, 50, 10, { scene: 'air', sfx: 'jet' }),
+        o('sea', '해상', '저렴하지만 오래 걸리고 파손·변질 위험이 큼', 0, sea, -5, { scene: 'sea', sfx: 'horn' })];
+    }
+    case 'port': return [
+      o('busan', '부산항', '미국행 노선이 많음', 0, 5, p.country === 'us' ? 5 : 0, { scene: 'busan', sfx: 'horn' }),
+      o('incheon', '인천항', '수도권 공장에서 가까움. 일본행은 추가 비용 없음', 0, p.country === 'jp' ? 0 : 10, 0, { scene: 'incheon', sfx: 'horn' })];
+    case 'packing': {
+      var heavy = p.transport === 'air' ? 20 : 0, over = p.country === 'jp' ? -5 : 0;
+      var list = [
+        o('basic', '기본 포장 + 최소담보', '저렴함. 사고가 나면 손실의 30%만 보상', 0, 15, 0, { scene: 'packing', sfx: 'tape' }),
+        o('strong', '강화 포장 + 최대담보', '손실의 90% 보상' + (heavy ? '. 무거워서 항공 운임 20 추가' : '') + (over ? '. 일본 바이어는 과포장을 싫어함' : ''), 0, 45 + heavy, over, { scene: 'packing', sfx: 'tape' })];
+      if (p.product === 'kimchi') list.push(o('vent', '가스 배출 포장 + 표준담보', '발효 가스를 빼 줌. 손실의 60% 보상', 0, 30, 0, { scene: 'packing', sfx: 'bubble' }));
+      list.forEach(function (c) { c.risk = damageChance(s, c.id); });
+      return list;
+    }
+    case 'final':
+      if (s.damaged) return [
+        o('replace', '전량 교환', '비용이 크지만 신뢰를 크게 회복', 0, 60, 15, { scene: 'claim', sfx: 'tape' }),
+        o('discount', '일부 할인', '받을 돈을 깎아 주고 마무리', -30, 0, 0, { scene: 'claim', sfx: 'paper' }),
+        o('refuse', '거절', '돈은 안 들지만 신뢰가 크게 떨어짐', 0, 0, -25, { scene: 'reject', sfx: 'buzz' })];
+      return [
+        o('long', '장기 계약 수락', '추가 수익. 다만 바이어가 부실하면 오히려 손해', s.risky ? -60 : 50, 0, s.risky ? 0 : 5, { scene: 'handshake', sfx: 'stamp', hidden: true }),
+        o('hold', '보류', '위험은 없지만 바이어가 아쉬워함', 0, 0, -5, { scene: 'meeting', sfx: 'paper' })];
+  }
+  return [];
+}
+
+function add(s, label, pick, rev, cost, trust) {
+  s.rev += rev; s.cost += cost; s.trust = Math.max(0, Math.min(100, s.trust + trust));
+  s.log.push({ step: label, pick: pick, rev: rev, cost: cost, trust: trust });
+}
+function checkFail(s) {
+  if (cashOf(s) < 0) s.over = 'cash';
+  else if (s.trust <= TRUST_FAIL) s.over = 'trust';
+  return s.over;
+}
+function creditCheck(s) {
+  if (s.checked || s.step !== 'payment') return;
+  s.checked = true; add(s, '신용조사', '바이어 신용조사', 0, 10, 0); checkFail(s);
+}
+function choose(s, id, rng) {
+  var c = options(s).filter(function (x) { return x.id === id; })[0];
+  s.pick[s.step] = id;
+  if (s.step === 'buyer') s.risky = rng() < (id === 'expo' || s.news === 'platform' ? .05 : .40);
+  add(s, TITLES[s.step][0], c.name, c.rev, c.cost, c.trust);
+  if (s.step === 'packing') s.damaged = rng() < c.risk;
+  checkFail(s);
+  return c;
+}
+function eligibleEvents(s) {
+  var list = ['fx', 'customs', 'sns'];
+  if (s.pick.transport === 'sea') list.push('strike');
+  if (s.pick.payment === 'oa' || s.pick.payment === 'oains') list.push('delay');
+  return list;
+}
+function runEvent(s, rng) {
+  var list = eligibleEvents(s), key = list[Math.floor(rng() * list.length)];
+  if (s.news === 'strike' && s.pick.port === 'busan' && rng() < .7) key = 'strike';
+  var e;
+  if (key === 'strike') {
+    var v = { basic: [-50, -15], vent: [-30, -10], strong: [-10, -5] }[s.pick.packing];
+    e = { name: '항만 파업·지연', text: '항구 파업으로 선적이 늦어집니다. 담보가 클수록 손해가 작습니다.', rev: v[0], cost: 0, trust: v[1], scene: 'strike', sfx: 'strike' };
+  } else if (key === 'fx') {
+    e = { name: '환율 급락', text: '원화로 바꿔 받는 금액이 줄었습니다.', rev: s.pick.country === 'us' ? -60 : -20, cost: 0, trust: 0, scene: 'fx', sfx: 'alarm' };
+  } else if (key === 'delay') {
+    e = { name: '바이어 결제 지연', text: '외상 대금 입금이 미뤄지고 있습니다.', rev: -80, cost: 0, trust: -10, scene: 'delay', sfx: 'clock' };
+  } else if (key === 'customs') {
+    e = { name: '통관 검사 강화', text: '세관이 화물을 열어 검사합니다.', rev: 0, cost: 20, trust: -5, scene: 'customs', sfx: 'siren' };
+  } else {
+    e = { name: '현지 SNS 입소문', text: '우리 제품 후기가 퍼지고 있습니다!', rev: 50, cost: 0, trust: 10, scene: 'sns', sfx: 'notify' };
+  }
+  e.key = key; s.event = e;
+  add(s, '돌발 상황', e.name, e.rev, e.cost, e.trust);
+  checkFail(s);
+  return e;
+}
+function nextStep(s) {
+  var order = ['product', 'country', 'buyer', 'price', 'payment', 'transport', 'port', 'packing', 'event', 'final'];
+  var i = order.indexOf(s.step) + 1;
+  if (order[i] === 'port' && s.pick.transport === 'air') i++;
+  s.step = order[i] || 'done';
+}
+function defaultChance(risky, news) { return news === 'crunch' ? (risky ? .8 : .15) : (risky ? .6 : .02); }
+function settle(s, rng) {
+  var lost = 0, defaulted = false;
+  if (!s.over && (s.pick.payment === 'oa' || s.pick.payment === 'oains')) {
+    defaulted = rng() < defaultChance(s.risky, s.news);
+    if (defaulted) lost = Math.round(s.rev * (s.pick.payment === 'oains' ? .3 : 1));
+  }
+  var net = s.rev - lost - s.cost - COGS, grade;
+  if (s.over || (defaulted && s.pick.payment === 'oa')) grade = 'fail';
+  else if (net < 0) grade = 'loss';
+  else if (net >= BIG_NET && s.trust >= BIG_TRUST) grade = 'great';
+  else grade = 'ok';
+  return { net: net, lost: lost, defaulted: defaulted, grade: grade };
+}
+
+
+/* ===== 장면 그림 ===== */
+function R(x,y,w,h,f,e){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+f+'" '+(e||'')+'/>';}
+function C(x,y,r,f,e){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" '+(e||'')+'/>';}
+function P(d,f,e){return '<path d="'+d+'" fill="'+f+'" '+(e||'')+'/>';}
+function T(x,y,t,s,f,e){return '<text x="'+x+'" y="'+y+'" font-size="'+s+'" fill="'+f+'" text-anchor="middle" font-family="Do Hyeon, sans-serif" '+(e||'')+'>'+t+'</text>';}
+function G(c,body){return '<g class="'+c+'">'+body+'</g>';}
+function person(x,y,c){return C(x,y,9,'#f1c9a5')+P('M'+(x-13)+' '+(y+38)+'q0-28 13-28t13 28z',c);}
+function cloud(x,y){return C(x,y,13,'#fff')+C(x+16,y-6,17,'#fff')+C(x+34,y,13,'#fff')+R(x,y,34,13,'#fff');}
+function sky(c){return R(0,0,400,200,c);}
+function sea(y){var w='M0 '+y;for(var i=0;i<12;i++)w+='q20-9 40 0t40 0';
+  return G('wave slow',P(w+'V200H0z','#3b93b5'))+G('wave',P(w.replace('M0 '+y,'M-20 '+(y+18))+'V200H-20z','#1f6f94'));}
+function ship(x,y){return G('bob',P('M'+x+' '+y+'h150l-18 30h-112z','#27384a')+R(x+18,y-18,28,18,'#d9534f')+R(x+48,y-18,28,18,'#e9a93b')+R(x+78,y-18,28,18,'#3f9c78')+R(x+48,y-36,28,18,'#4d7fc4')+R(x+112,y-32,20,32,'#f4f4f4')+R(x+117,y-46,8,14,'#d9534f'));}
+function plane(){return P('M0 18q0-9 14-9h30l22-24h12l-9 24h28l10-13h9l-4 22q-2 8-16 8h-24l13 25h-13l-25-25h-26q-21 0-21-8z','#fff','stroke="#27384a" stroke-width="2"');}
+function crane(x){return R(x,50,8,100,'#c65d2e')+R(x-30,50,90,8,'#c65d2e')+R(x+45,58,2,30,'#333')+R(x+34,88,24,14,'#e9a93b');}
+function box(x,y,s){return R(x,y,s,s*.8,'#c99a62')+R(x+s*.42,y,s*.16,s*.8,'#e8d3a8');}
+function room(wall,floor){return R(0,0,400,200,wall)+R(0,150,400,50,floor);}
+function building(x,h,c){var s=R(x,160-h,34,h,c);for(var i=170-h;i<150;i+=16)s+=R(x+6,i,8,8,'#ffe9a8')+R(x+20,i,8,8,'#ffe9a8');return s;}
+
+var SCENES={
+ office:['수출팀 사무실',function(){return room('#dbe8ee','#9b7a5c')+R(30,30,100,70,'#8fcbe0')+G('drift',cloud(45,60))+R(150,120,180,10,'#6b4a34')+R(165,130,8,40,'#6b4a34')+R(308,130,8,40,'#6b4a34')+R(215,80,62,40,'#27384a')+R(220,85,52,30,'#4fc1d2')+G('blink',R(226,92,3,14,'#fff'))+person(190,88,'#0d6b7c')+box(340,126,36);}],
+ cream:['제품: 수분크림',function(){return room('#e6f1f7','#b9cbd6')+G('bob',R(160,70,80,75,'#fff','rx="14"')+R(166,52,68,22,'#4d7fc4','rx="5"')+T(200,108,'수분크림',17,'#27384a'))+G('rise',C(120,120,6,'#9ad0ea')+C(285,135,8,'#9ad0ea'));}],
+ kimchi:['제품: 김치',function(){return room('#fdebd9','#c99a62')+R(150,65,100,85,'#c23b2e','rx="16"')+R(160,50,80,18,'#3f9c78','rx="5"')+T(200,115,'김치',28,'#fff')+G('rise',C(125,80,7,'#fff')+C(275,100,10,'#fff')+C(265,60,5,'#fff'));}],
+ japan:['수출국: 일본',function(){return sky('#ffe3e8')+C(310,50,28,'#d9404f')+P('M40 160L160 55l40 35 20-15 120 85z','#6d86a8')+P('M132 80l28-25 30 27-18-6-10 9-12-9z','#fff')+R(0,160,400,40,'#8aa876')+R(55,110,8,60,'#c23b2e')+R(105,110,8,60,'#c23b2e')+R(42,105,84,9,'#c23b2e')+R(52,122,64,6,'#c23b2e')+G('drift',C(200,40,4,'#f59ab0')+C(240,90,4,'#f59ab0')+C(160,25,4,'#f59ab0'));}],
+ usa:['수출국: 미국',function(){return sky('#bfe0f5')+G('drift',cloud(40,45))+building(30,90,'#566a86')+building(72,130,'#3d5070')+building(114,70,'#7488a4')+building(260,110,'#3d5070')+building(302,75,'#7488a4')+building(344,95,'#566a86')+R(0,160,400,40,'#55606c')+G('slide',R(0,170,44,14,'#f2b632','rx="4"')+C(10,186,5,'#222')+C(34,186,5,'#222'))+P('M196 70l12 0 6 90h-24z','#5fae9b')+C(202,62,9,'#5fae9b')+R(212,35,5,32,'#5fae9b')+G('pulse',C(214,32,7,'#f2b632'));}],
+ expo:['해외 전시회장',function(){return room('#e9e3f4','#8a7aa8')+R(60,45,280,26,'#27384a')+T(200,63,'INTERNATIONAL TRADE EXPO',14,'#fff')+R(80,115,110,40,'#0d6b7c')+box(95,93,26)+box(130,93,26)+G('bob',person(225,100,'#c23b2e')+person(265,108,'#3f9c78'))+person(320,104,'#4d7fc4')+person(40,110,'#e9a93b');}],
+ online:['온라인 B2B 플랫폼',function(){return room('#dfeaf0','#a8bcc8')+R(90,30,220,130,'#27384a','rx="8"')+R(100,40,200,110,'#fff')+R(112,52,110,14,'#4fc1d2')+box(115,80,34)+box(165,80,34)+box(215,80,34)+R(115,122,130,6,'#c4d0d7')+R(115,135,90,6,'#c4d0d7')+G('pulse',C(276,62,15,'#d9404f')+T(276,67,'N',14,'#fff'))+R(60,160,280,10,'#566772','rx="4"');}],
+ meeting:['가격 협상 테이블',function(){return room('#e8ecdf','#8d7560')+R(150,30,100,55,'#fff')+P('M162 70l22-18 18 10 34-22','none','stroke="#0d6b7c" stroke-width="4"')+person(95,90,'#0d6b7c')+person(305,90,'#7a4b7a')+R(70,128,260,14,'#6b4a34','rx="7"')+G('bob',R(178,112,44,16,'#fff')+R(185,117,28,3,'#999'));}],
+ reject:['분위기가 싸늘해졌습니다',function(){return room('#c9ced6','#6b6460')+person(100,90,'#0d6b7c')+person(300,90,'#7a4b7a')+R(70,128,260,14,'#5a4234','rx="7"')+G('pulse',C(200,70,30,'#b93a26')+P('M186 56l28 28M214 56l-28 28','none','stroke="#fff" stroke-width="7"'));}],
+ handshake:['거래 성사',function(){return room('#f3ead2','#a58a62')+person(150,70,'#0d6b7c')+person(250,70,'#7a4b7a')+G('pulse',R(165,100,70,14,'#f1c9a5','rx="7"'))+G('rise',C(90,100,6,'#e9a93b')+C(320,90,8,'#e9a93b')+C(205,45,5,'#e9a93b'));}],
+ bank:['은행 창구',function(){var s=room('#e4ebe6','#8b9a90')+P('M110 60l90-34 90 34z','#3d5f54')+R(115,60,170,10,'#3d5f54');for(var i=0;i<4;i++)s+=R(128+i*44,70,14,80,'#f4f1e6');return s+R(105,150,190,10,'#3d5f54')+G('rise',C(65,110,13,'#f2b632')+T(65,115,'₩',14,'#7a5200')+C(335,130,13,'#f2b632')+T(335,135,'$',14,'#7a5200'));}],
+ air:['인천공항: 화물기 이륙',function(){return sky('#8fcdf0')+G('drift',cloud(60,50)+cloud(260,80))+R(0,160,400,40,'#6d7882')+R(0,178,400,4,'#fff','opacity=".7"')+R(320,90,14,70,'#d8dee4')+R(308,74,38,20,'#27384a','rx="4"')+G('blink',C(327,68,4,'#d9404f'))+G('fly','<g transform="translate(60,90) rotate(-12)">'+plane()+'</g>');}],
+ sea:['바다 위 컨테이너선',function(){return sky('#bfe3ef')+C(340,42,20,'#ffd45c')+G('drift',cloud(50,45)+cloud(200,35))+ship(110,120)+sea(145);}],
+ busan:['부산항',function(){return sky('#cdeaf2')+P('M0 130q60-60 120-20t140-30 140 30v40H0z','#8fb39a')+T(70,40,'BUSAN PORT',20,'#27384a')+crane(280)+crane(350)+ship(60,128)+sea(150);}],
+ incheon:['인천항',function(){return sky('#ffd9b0')+C(80,95,30,'#ff9b54')+P('M0 90Q200 30 400 90','none','stroke="#6d7882" stroke-width="5"')+R(130,45,6,100,'#6d7882')+R(264,45,6,100,'#6d7882')+T(330,35,'INCHEON PORT',18,'#27384a')+crane(340)+ship(90,128)+sea(150);}],
+ packing:['물류창고 포장 작업',function(){return room('#e3ddd0','#8c8275')+R(30,40,340,6,'#6d6456')+box(50,8,38)+box(100,8,38)+box(290,8,38)+R(0,135,400,16,'#444')+G('slide',box(0,100,44))+person(120,86,'#e9a93b')+person(280,86,'#0d6b7c')+box(175,160,40);}],
+ strike:['항만 파업 현장',function(){var s=sky('#c7b8b0')+crane(320)+R(0,160,400,40,'#6b6460');[60,130,200,270].forEach(function(x,i){s+=G(i%2?'bob':'pulse',R(x-2,75,4,45,'#6b4a34')+R(x-30,52,60,30,'#fff')+T(x,73,['파업','총파업','선적중단','파업'][i],13,'#b93a26'))+person(x,115,'#b93a26');});return s;}],
+ fx:['환율 급락',function(){return room('#14222e','#0c161f')+T(200,35,'원/달러 · 원/엔 환율',18,'#e5eef2')+P('M40 60h320M40 100h320M40 140h320','none','stroke="#2a4150"')+P('M45 62l45 14 35-8 45 40 30-12 40 48 35-6 60 40','none','stroke="#ff6b55" stroke-width="5"')+G('blink',P('M350 150l14 34-34-6z','#ff6b55'))+G('pulse',T(85,180,'▼ 급락',22,'#ff6b55'));}],
+ customs:['세관 검사',function(){return room('#d5dde3','#70808c')+R(120,30,160,28,'#27384a')+T(200,50,'CUSTOMS 세관',17,'#fff')+R(40,135,320,14,'#444')+box(165,95,56)+person(100,85,'#27384a')+person(300,85,'#27384a')+G('blink',C(100,45,10,'#d9404f')+C(300,45,10,'#d9404f'))+G('drift',C(175,115,18,'rgba(255,255,255,.35)','stroke="#222" stroke-width="5"'));}],
+ sns:['SNS에서 화제',function(){return room('#ffe6f0','#d9a8bd')+R(150,25,100,150,'#27384a','rx="14"')+R(157,38,86,124,'#fff')+box(172,55,42)+R(167,105,66,6,'#c4d0d7')+T(200,140,'♥ 12.8k',18,'#d9404f')+G('rise',T(100,140,'♥',34,'#d9404f')+T(300,120,'♥',26,'#e86a9a')+T(80,80,'👍',22,'#000')+T(325,165,'♥',30,'#d9404f'));}],
+ delay:['입금이 오지 않습니다',function(){return room('#d8d3df','#77708a')+C(200,90,58,'#fff','stroke="#27384a" stroke-width="7"')+R(197,48,6,45,'#27384a')+G('pulse',R(200,87,34,6,'#b93a26'))+T(80,70,'₩ ?',30,'#b93a26','class="blink"')+T(320,110,'₩ ?',30,'#b93a26')+person(330,130,'#0d6b7c');}],
+ claim:['품질 클레임 접수',function(){return room('#e5d5d0','#8f7068')+'<g transform="rotate(-14 150 130)">'+box(110,90,80)+'</g>'+P('M150 100l12 20-10 12 14 22','none','stroke="#5a3a22" stroke-width="4"')+G('rise',C(120,150,6,'#b93a26')+C(195,145,5,'#b93a26'))+person(290,95,'#7a4b7a')+G('pulse',R(280,30,78,34,'#b93a26','rx="8"')+T(319,53,'클레임!',17,'#fff'));}],
+ arrive:['바이어 창고에 도착',function(){return sky('#cfeaf5')+R(230,60,140,100,'#8a9aa8')+P('M220 62l80-30 80 30z','#566a86')+R(265,100,70,60,'#3d4a56')+R(0,160,400,40,'#7d858c')+R(60,110,90,42,'#0d6b7c')+R(150,122,34,30,'#e9a93b')+C(85,160,11,'#222')+C(165,160,11,'#222')+G('bob',person(205,110,'#7a4b7a'));}],
+ success:['수출 성공',function(){var s=sky('#173a52');[[80,60,'#ffd45c'],[200,45,'#ff7a8a'],[320,70,'#6fe0c0']].forEach(function(f){var d='';for(var i=0;i<12;i++){var a=i*Math.PI/6;d+='M'+(f[0]+12*Math.cos(a))+' '+(f[1]+12*Math.sin(a))+'L'+(f[0]+36*Math.cos(a))+' '+(f[1]+36*Math.sin(a));}s+=G('pulse',P(d,'none','stroke="'+f[2]+'" stroke-width="3"'));});return s+ship(125,130)+sea(155);}],
+ fail:['거래 실패',function(){var d='';for(var i=0;i<30;i++)d+='M'+((i*47)%400)+' '+((i*31)%130)+'l-6 16';return sky('#4a525c')+cloud(70,45)+cloud(250,35)+G('blink',P(d,'none','stroke="#a9c4d8" stroke-width="2"'))+R(0,150,400,50,'#33302e')+box(110,118,44)+box(150,128,32)+person(260,112,'#27384a');}]
+};
+
+/* ===== 소리 (Web Audio 합성) ===== */
+var ac=null,master=null,noiseBuf=null,soundOn=true,loops=[],amb=null,curAmb='';
+function initAudio(){
+  if(ac){if(ac.state==='suspended')ac.resume();return;}
+  var A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+  ac=new A();master=ac.createGain();master.gain.value=soundOn?.7:0;master.connect(ac.destination);
+  noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);var d=noiseBuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+}
+function env(g,t,v,a,len){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+len);}
+function tone(f,when,len,type,vol,to,dest,att){var t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);env(g,t,vol||.2,att||.02,len);o.connect(g);g.connect(dest||master);o.start(t);o.stop(t+len+.05);}
+function noise(when,len,vol,type,f,to,att,dest){var t=ac.currentTime+when,s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;s.loop=true;fl.type=type;fl.frequency.setValueAtTime(f,t);if(to)fl.frequency.exponentialRampToValueAtTime(to,t+len);env(g,t,vol,att||.02,len);s.connect(fl);fl.connect(g);g.connect(dest||master);s.start(t);s.stop(t+len+.05);}
+var SFX={
+  pop:function(){tone(500,0,.15,'sine',.3,900);},
+  bubble:function(){for(var i=0;i<6;i++)tone(250+Math.random()*300,i*.12,.1,'sine',.25,800);},
+  koto:function(){[587,622,784,880,1175].forEach(function(f,i){tone(f,i*.16,.6,'triangle',.22);});},
+  city:function(){tone(440,0,.25,'square',.07);tone(554,0,.25,'square',.07);tone(440,.35,.4,'square',.07);tone(554,.35,.4,'square',.07);noise(0,1.8,.12,'lowpass',500,null,.3);},
+  crowd:function(){noise(0,2.2,.25,'bandpass',600,900,.4);tone(1320,.2,.5,'sine',.1);},
+  ping:function(){tone(880,0,.2,'sine',.25);tone(1320,.12,.35,'sine',.25);},
+  stamp:function(){noise(0,.12,.5,'lowpass',900);tone(120,0,.18,'sine',.5,50);},
+  paper:function(){noise(0,.25,.2,'highpass',2500);noise(.3,.3,.18,'highpass',3000);},
+  buzz:function(){tone(150,0,.35,'sawtooth',.18);tone(110,.3,.5,'sawtooth',.18);},
+  coins:function(){for(var i=0;i<7;i++)tone(1800+Math.random()*900,i*.09,.25,'triangle',.16);},
+  jet:function(){[784,659,523].forEach(function(f,i){tone(f,i*.28,.6,'sine',.2);});noise(.8,2.6,.55,'bandpass',200,3500,1.3);tone(90,.8,2.6,'sawtooth',.06,420,null,1.2);},
+  horn:function(){[0,1.3].forEach(function(w){[110,138,165].forEach(function(f){tone(f,w,w?1.6:.9,'sawtooth',.11,null,null,.15);});});noise(.2,2.8,.3,'lowpass',300,900,1.2);},
+  tape:function(){noise(0,.4,.3,'bandpass',1500,4000);noise(.55,.12,.4,'lowpass',700);},
+  strike:function(){tone(2300,0,.5,'square',.07);for(var i=0;i<6;i++){var w=.6+i*.32;noise(w,.2,.4,'bandpass',500);tone(i%3===2?220:180,w,.22,'sawtooth',.14);}},
+  alarm:function(){for(var i=0;i<4;i++)tone(900-i*130,i*.28,.24,'square',.1);tone(400,1.15,.9,'sawtooth',.14,80);},
+  siren:function(){for(var i=0;i<3;i++){tone(600,i*.6,.3,'square',.08,900);tone(900,i*.6+.3,.3,'square',.08,600);}},
+  notify:function(){for(var i=0;i<5;i++){tone(1046,i*.22,.15,'sine',.2);tone(1568,i*.22+.08,.2,'sine',.2);}},
+  clock:function(){for(var i=0;i<6;i++)tone(i%2?900:1200,i*.35,.06,'square',.12);},
+  fanfare:function(){[523,659,784,1046].forEach(function(f,i){tone(f,i*.18,i===3?1.2:.3,'triangle',.28);tone(f/2,i*.18,i===3?1.2:.3,'sawtooth',.06);});noise(.8,.9,.15,'highpass',4000);},
+  sad:function(){[392,370,349].forEach(function(f,i){tone(f,i*.45,.45,'sawtooth',.12);});tone(330,1.35,1.4,'sawtooth',.14,250);}
+};
+/* 장면이 유지되는 동안 반복되는 배경음 */
+var AMB={
+  office:[350,function(){if(Math.random()<.6)noise(0,.04,.12,'highpass',2000);}],
+  crowd:[900,function(){noise(0,1.4,.1,'bandpass',400+Math.random()*500,null,.5);}],
+  sea:[3200,function(){noise(0,3.4,.3,'lowpass',250,1400,1.6);noise(1.6,1.6,.07,'highpass',2500,null,.5);}],
+  port:[4000,function(){noise(0,3.8,.2,'lowpass',250,900,1.6);tone(1500,1.2,.25,'sine',.05,2100);tone(1500,1.6,.25,'sine',.05,2100);}],
+  air:[3000,function(){noise(0,3.2,.1,'lowpass',500,null,1);if(Math.random()<.4){tone(784,.5,.5,'sine',.08);tone(659,.8,.7,'sine',.08);}}],
+  rain:[1500,function(){noise(0,1.8,.14,'highpass',1500,null,.4);}],
+  strike:[1300,function(){noise(0,.2,.2,'bandpass',500);noise(.35,.2,.2,'bandpass',500);}]
+};
+var SCENE_AMB={office:'office',expo:'crowd',online:'office',packing:'office',sea:'sea',busan:'port',incheon:'port',air:'air',strike:'strike',fail:'rain'};
+function ambient(key){
+  var name=SCENE_AMB[key]||'';
+  if(!ac||name===curAmb)return;
+  clearInterval(amb);curAmb=name;
+  if(!name)return;
+  var a=AMB[name],run=function(){if(soundOn&&ac.state==='running'&&!document.hidden)a[1]();};
+  setTimeout(run,name==='air'||name==='port'||name==='sea'?1200:0);amb=setInterval(run,a[0]);
+}
+function play(name){if(ac&&soundOn&&SFX[name])SFX[name]();}
+
+/* ===== 화면 ===== */
+var $=function(id){return document.getElementById(id);};
+var s,sceneKey='office',picked=null,result=null,started=false,lastLog=0;
+var rng=Math.random;
+function fmt(n){return n.toLocaleString('ko-KR');}
+function sign(n){return n>0?'+'+fmt(n):n<0?'−'+fmt(-n):'0';}
+function setScene(key){
+  sceneKey=key;
+  $('art').innerHTML='<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="'+SCENES[key][0]+'">'+SCENES[key][1]()+'</svg>';
+  $('cap').textContent=SCENES[key][0];
+  ambient(key);
+}
+var ORDER=['product','country','buyer','price','payment','transport','port','packing','event','final'];
+function drawBoard(){
+  var cash=cashOf(s),net=s.rev-s.cost-COGS;
+  $('cash').innerHTML='<span class="'+(cash<30?'neg':'')+'">'+fmt(cash)+'</span><small>만원</small>';
+  $('net').innerHTML='<span class="'+(net<0?'neg':'')+'">'+fmt(net)+'</span><small>만원</small>';
+  $('formula').textContent='매출 '+fmt(s.rev)+' − 비용 '+fmt(s.cost)+' − 원가 '+COGS;
+  $('trust').innerHTML='<span class="'+(s.trust<=45?'neg':'')+'">'+s.trust+'</span><small>점</small>';
+  var i=s.step==='done'?10:ORDER.indexOf(s.step);
+  $('dots').innerHTML=ORDER.map(function(k,n){return '<b class="'+(n<i?'done':n===i?'now':'')+'"></b>';}).join('');
+  $('steplabel').textContent=!started?'총 10단계':s.over||result?'거래 종료':(i+1)+' / 10단계 · '+TITLES[s.step][0]+(s.pick.transport==='air'&&s.step==='packing'?' (항공이라 출발항 단계는 생략)':'');
+  $('news').innerHTML='<b>이번 시장 소식 · '+NEWS[s.news].title+'</b><br>'+NEWS[s.news].text;
+}
+function riskText(c){
+  var t='';
+  if(s.step==='packing')t='파손·변질 위험 '+Math.round(c.risk*100)+'%';
+  if(s.step==='payment'&&(c.id==='oa'||c.id==='oains')){
+    var pr=s.checked?(s.risky?1:0):(s.pick.buyer==='expo'||s.news==='platform'?.05:.4);
+    var p=Math.round(100*(pr*defaultChance(true,s.news)+(1-pr)*defaultChance(false,s.news)));
+    t='대금 미회수 위험 약 '+p+'%';
+  }
+  return t;
+}
+function warnText(c){
+  var cash=cashOf(s)-c.cost+(s.step==='payment'&&c.id==='tt'?s.rev+c.rev:0)+(s.pick.payment==='tt'?c.rev:0);
+  if(cash<0)return '자금 부족: 고르면 부도';
+  if(s.trust+c.trust<=30)return '신뢰 부족: 고르면 계약 취소';
+  return '';
+}
+function chips(entries){
+  return '<div class="chips">'+[['수익',entries.rev,1],['비용',-entries.cost,1],['신뢰도',entries.trust,1]].map(function(a){
+    return '<span class="chip">'+a[0]+' <span class="'+(a[1]>0?'up':a[1]<0?'down':'')+'">'+sign(a[1])+'</span></span>';}).join('')+'</div>';
+}
+function nextBtn(label){return '<button type="button" class="btn" id="next">'+label+'</button>';}
+function contextText(){
+  var p=s.pick;
+  switch(s.step){
+    case 'product':return '자금 150만원으로 시작합니다. 생산 원가 250만원은 마지막 정산에서 빠집니다. 자금이 바닥나거나 신뢰도가 30점 이하면 실패합니다.';
+    case 'country':return '위의 시장 소식을 확인하세요.';
+    case 'buyer':return '누구를 만나느냐에 따라 나중에 돈을 떼일 위험이 달라집니다.';
+    case 'price':return '신뢰도가 30점 이하로 떨어지면 계약이 취소됩니다.';
+    case 'payment':return s.checked?'신용조사 결과: '+(s.risky?'<b class="down">부실 위험이 큰 바이어</b>입니다.':'<b class="up">우량 바이어</b>입니다.'):'바이어가 믿을 만한지는 신용조사(10만원)로 확인할 수 있습니다.';
+    case 'transport':return '운송 중 파손·변질 위험과 비용을 함께 따져 보세요.';
+    case 'packing':return (p.transport==='sea'?'긴 바닷길':'항공 운송')+'을 거쳐 '+(p.country==='us'?'미국':'일본')+'까지 갑니다.';
+    case 'final':return s.damaged?(p.product==='kimchi'?'김치가 부풀고 변질된 채 도착했습니다.':'용기가 깨져 크림이 샌 채 도착했습니다.')+' 보험으로 손실의 '+Math.round(COVER[p.packing]*100)+'%를 보상받고, 나머지 '+Math.round(DAMAGE_LOSS*(1-COVER[p.packing]))+'만원은 수익에서 빠졌습니다. 클레임에 어떻게 대응할까요?':'파손 없이 도착했습니다! 바이어가 장기 계약을 제안합니다.';
+  }
+  return '';
+}
+function render(){
+  drawBoard();
+  if(!started){
+    $('stage').innerHTML='<div class="card"><h2>당신은 기업의 해외수출 담당자입니다</h2><p class="ctx">첫 거래를 끝까지 성공시키세요. 정답은 시장 상황과 앞선 선택에 따라 달라집니다. 소리가 나니 볼륨을 확인해 주세요.</p><div class="row"><button type="button" class="btn" id="go">소리 켜고 시작</button><button type="button" class="btn ghost" id="quiet">소리 없이 시작</button></div></div>';
+    $('go').onclick=function(){begin(true);};$('quiet').onclick=function(){begin(false);};return;
+  }
+  if(result){drawResult();return;}
+  var html='<div class="card">';
+  if(s.step==='event'){
+    var e=s.event;
+    html+='<h2>돌발 상황: '+e.name+'</h2><p class="ctx">'+e.text+'</p>'+chips(e)+overNote()+nextBtn(s.over?'결과 보기':'다음 단계');
+  }else{
+    var list=picked?picked.list:options(s);
+    html+='<h2>'+(s.step==='final'&&s.damaged?'품질 클레임이 들어왔습니다':s.step==='final'?'재주문 제안이 왔습니다':TITLES[s.step][1])+'</h2><p class="ctx">'+contextText()+'</p>';
+    if(s.step==='payment'&&!s.checked&&!picked)html+='<button type="button" class="btn ghost small" id="check">바이어 신용조사 (10만원)</button>';
+    list.forEach(function(c){
+      var on=picked&&picked.id===c.id,meta=[c.cost?'비용 '+c.cost+'만원':'추가 비용 없음',riskText(c)].filter(Boolean).join(' · '),w=picked?'':warnText(c);
+      if(s.step==='final'&&c.id==='long')w='';
+      html+='<button type="button" class="choice'+(on?' picked':'')+'" data-id="'+c.id+'"'+(picked?' disabled':'')+'><b>'+c.name+'</b><span>'+c.desc+'</span><span class="meta">'+meta+'</span>'+(w?'<span class="warn">'+w+'</span>':'')+'</button>';
+    });
+    if(picked){
+      if(s.step==='final'&&picked.id==='long'&&s.risky)html+='<p class="down">바이어가 부실한 곳이었습니다. 장기 계약 물량의 대금이 들어오지 않습니다.</p>';
+      html+=chips(picked)+overNote()+nextBtn(s.over||s.step==='final'?'결과 보기':'다음 단계');
+    }
+  }
+  $('stage').innerHTML=html+'</div>';
+  [].forEach.call(document.querySelectorAll('.choice'),function(b){b.onclick=function(){pick(b.getAttribute('data-id'));};});
+  if($('check'))$('check').onclick=function(){initAudio();creditCheck(s);play('paper');render();};
+  if($('next'))$('next').onclick=next;
+}
+function overNote(){return s.over?'<p class="down">'+(s.over==='cash'?'자금이 바닥났습니다. 부도입니다.':'바이어 신뢰도가 30점 이하입니다. 계약이 취소됐습니다.')+'</p>':'';}
+function begin(on){started=true;soundOn=on;updateMute();if(on)initAudio();setScene('office');play('ping');render();}
+function pick(id){
+  if(picked||s.over)return;initAudio();
+  var list=options(s),c=choose(s,id,rng);
+  picked={id:id,list:list,rev:c.rev,cost:c.cost,trust:c.trust};
+  setScene(c.scene);play(c.sfx);render();
+}
+function next(){
+  initAudio();
+  if(s.over||s.step==='final'){finish();return;}
+  nextStep(s);picked=null;
+  if(s.step==='event'){var e=runEvent(s,rng);setScene(e.scene);play(e.sfx);}
+  else if(s.step==='final'){if(s.damaged){setScene('claim');play('alarm');}else{setScene('arrive');play('ping');}}
+  render();
+  $('art').parentNode.scrollIntoView({block:'nearest'});
+}
+function finish(){
+  result=settle(s,rng);
+  var good=result.grade==='great'||result.grade==='ok';
+  setScene(good?'success':'fail');play(good?'fanfare':'sad');render();
+  $('art').parentNode.scrollIntoView({block:'nearest'});
+}
+function drawResult(){
+  var r=result,label={great:'대성공',ok:'수출 성공',loss:'적자 수출',fail:'거래 실패'}[r.grade],why=[];
+  if(s.over==='cash')why.push('비용이 자금을 넘어 부도가 났습니다. 비싼 선택을 줄이거나 선금을 받아 보세요.');
+  if(s.over==='trust')why.push('신뢰도가 30점 이하가 되어 계약이 취소됐습니다.');
+  if(r.defaulted)why.push('외상 대금을 받지 못했습니다.'+(s.pick.payment==='oains'?' 보험이 70%를 보상했습니다.':' 수출보험, 신용장, 선금으로 막을 수 있었습니다.'));
+  if(s.damaged&&!s.over)why.push('운송 중 파손·변질이 있었습니다. 포장을 바꾸면 위험이 줄어듭니다.');
+  if(!s.over&&r.net<0)why.push('들어온 돈이 비용과 생산 원가보다 적었습니다.');
+  if(r.grade==='ok')why.push('대성공 조건은 순이익 200만원 이상, 신뢰도 70점 이상입니다.');
+  if(r.grade==='great')why.push('순이익 200만원 이상, 신뢰도 70점 이상을 모두 달성했습니다.');
+  var rows=s.log.map(function(l){return '<tr><td>'+l.step+'</td><td>'+l.pick+'</td><td class="n">'+sign(l.rev-l.cost)+'</td><td class="n">'+sign(l.trust)+'</td></tr>';}).join('');
+  var sum=[['매출',s.rev],['받지 못한 대금',-r.lost],['비용',-s.cost],['생산 원가',-COGS],['최종 순이익',s.over?null:r.net]].map(function(a){return a[1]===null?'':'<tr><td>'+a[0]+'</td><td class="n">'+sign(a[1])+'만원</td></tr>';}).join('');
+  $('stage').innerHTML='<div class="card"><div class="stamp'+(r.grade==='fail'||r.grade==='loss'?' bad':'')+'">'+label+'</div><h2>'+(s.over?'거래가 중간에 끝났습니다':'순이익 '+fmt(r.net)+'만원 · 신뢰도 '+s.trust+'점')+'</h2>'+why.map(function(w){return '<p>'+w+'</p>';}).join('')+'<table><tbody>'+sum+'</tbody></table><div class="tw"><table><thead><tr><th>단계</th><th>선택</th><th>수익−비용</th><th>신뢰도</th></tr></thead><tbody>'+rows+'</tbody></table></div><button type="button" class="btn" id="again">새 시장 상황으로 다시 하기</button></div>';
+  $('again').onclick=function(){reset();setScene('office');play('ping');render();window.scrollTo(0,0);};
+}
+function reset(){var prev=s&&s.news;do{s=newGame(rng);}while(s.news===prev);picked=null;result=null;}
+function updateMute(){$('mute').textContent=soundOn?'소리 켜짐':'소리 꺼짐';$('mute').setAttribute('aria-pressed',String(!soundOn));if(master)master.gain.value=soundOn?.7:0;}
+$('mute').onclick=function(){soundOn=!soundOn;if(soundOn)initAudio();updateMute();};
+reset();setScene('office');render();
+</script>
+
+</body></html>
